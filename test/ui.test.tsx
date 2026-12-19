@@ -523,11 +523,12 @@ describe("tabs (three-tab entity navigation)", () => {
 
 describe("list: movie sort toggle", () => {
 	const sortToggle = () => screen.queryByRole("button", { name: "Toggle sort order" });
+	const reshuffleControl = () => screen.queryByRole("button", { name: "Reshuffle order" });
 	const titles = () => cells().map((c) => c.querySelector(".movie-data-cell-title")?.textContent);
 	const NEWEST_ORDER = ["Movie 7", "Movie 6", "Movie 5", "Movie 4", "Movie 3", "Movie 2", "Movie 1", "Movie 0"];
 
 	/** 8 movies with parseable, increasing timestamps (newest-first = Movie 7..0). */
-	const seedMany = (tagFirst = 0) =>
+	const seedMany = (tagFirst = 0, actors: unknown[] = []) =>
 		seedJson({
 			movies: Array.from({ length: 8 }, (_, i) => ({
 				id: `m_${(1_600_000_000_000 + i * 1000).toString(36)}${i.toString(36).padStart(4, "0")}`,
@@ -538,7 +539,7 @@ describe("list: movie sort toggle", () => {
 				info: "",
 				url: "",
 			})),
-			actors: [],
+			actors,
 		});
 
 	afterEach(() => {
@@ -616,5 +617,51 @@ describe("list: movie sort toggle", () => {
 		await renderApp(); // fresh mount
 		expect(button("Sort: Newest")).toBeTruthy(); // default mode restored
 		expect(titles()).toEqual(NEWEST_ORDER);
+	});
+
+	it("reshuffle re-randomizes in one activation and returns to page 1", async () => {
+		// 62 movies -> 2 pages (PAGE_SIZE = 60), so the page reset is observable.
+		seedJson({
+			movies: Array.from({ length: PAGE_SIZE + 2 }, (_, i) => ({
+				id: `m_${(1_600_000_000_000 + i * 1000).toString(36)}${i.toString(36).padStart(4, "0")}`,
+				title: `Movie ${i}`,
+				cover: "",
+				tags: [],
+				actorIds: [],
+				info: "",
+				url: "",
+			})),
+			actors: [],
+		});
+		const pageLabel = () => document.querySelector(".movie-data-page-label")?.textContent;
+		const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.123456);
+		await renderApp();
+		fireEvent.click(button("Sort: Newest")); // enter random (seed A)
+		const orderA = titles();
+		expect(pageLabel()).toContain("1 /");
+		fireEvent.click(button("Next")); // browse away from page 1
+		expect(pageLabel()).toContain("2 /");
+
+		randomSpy.mockReturnValue(0.987654); // next seed differs
+		fireEvent.click(reshuffleControl()!); // one activation
+
+		expect(button("Sort: Random")).toBeTruthy(); // never left random mode
+		expect(pageLabel()).toContain("1 /"); // a new ordering starts at page 1
+		const orderB = titles();
+		expect(orderB).toHaveLength(PAGE_SIZE);
+		expect(orderB).not.toEqual(orderA); // freshly shuffled
+	});
+
+	it("reshuffle control only appears in random mode, never in the actors view", async () => {
+		seedMany(0, [{ id: "a_1", name: "Actor 0", cover: "", info: "", url: "" }]);
+		await renderApp();
+		expect(reshuffleControl()).toBeNull(); // newest-first: only the toggle shows
+		fireEvent.click(button("Sort: Newest")); // enter random
+		expect(reshuffleControl()).not.toBeNull(); // control appears alongside the toggle
+		fireEvent.click(button("Sort: Random")); // back to default
+		expect(reshuffleControl()).toBeNull(); // and disappears again
+		fireEvent.click(button("Actors"));
+		expect(sortToggle()).toBeNull(); // no sort control at all in the actors view
+		expect(reshuffleControl()).toBeNull();
 	});
 });

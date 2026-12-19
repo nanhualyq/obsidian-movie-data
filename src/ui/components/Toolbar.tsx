@@ -5,11 +5,13 @@ export function Toolbar({
 	onAdd,
 	sortMode,
 	onToggleSort,
+	onReshuffle,
 }: {
 	view: ListTab;
 	onAdd: () => void;
 	sortMode: SortMode;
 	onToggleSort: () => void;
+	onReshuffle: () => void;
 }) {
 	return (
 		<div className="movie-data-toolbar">
@@ -22,6 +24,17 @@ export function Toolbar({
 					onClick={onToggleSort}
 				>
 					{sortMode === "random" ? "Sort: Random" : "Sort: Newest"}
+				</button>
+			)}
+			{/* Reshuffle: movies view + random mode only (spec: re-randomizes in
+			    one activation without leaving random mode). */}
+			{view === "movies" && sortMode === "random" && (
+				<button
+					className="movie-data-sort-btn movie-data-reshuffle-btn"
+					aria-label="Reshuffle order"
+					onClick={onReshuffle}
+				>
+					↻ Reshuffle
 				</button>
 			)}
 			<button className="movie-data-add-btn mod-cta" onClick={onAdd}>

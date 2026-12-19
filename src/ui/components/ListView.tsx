@@ -77,6 +77,9 @@ export function ListView({
 
 	const entries = useMemo(() => computeResults(data.movies, data.actors, list, view), [data, list, view]);
 
+	/** Fresh 32-bit shuffle seed, shared by entering random mode and reshuffling. */
+	const freshSeed = () => (Math.random() * 2 ** 32) >>> 0;
+
 	// Tag chips derive from the shared tag history (same source as the form's
 	// suggestions), alphabetical here to keep the chip row stable.
 	const tags = useMemo(() => {
@@ -114,8 +117,18 @@ export function ListView({
 		setList((prev) =>
 			prev.sortMode === "random"
 				? { ...prev, sortMode: "newest", page: 1 }
-				: { ...prev, sortMode: "random", shuffleSeed: (Math.random() * 2 ** 32) >>> 0, page: 1 }
+				: { ...prev, sortMode: "random", shuffleSeed: freshSeed(), page: 1 }
 		);
+	};
+
+	/**
+	 * Reshuffle (spec: reshuffle control): re-randomize in one activation while
+	 * staying in random mode. Bumps the seed and returns to page 1 (a new ordering
+	 * is a new result set), with the same bar reset as a mode switch.
+	 */
+	const reshuffle = () => {
+		setBarsHidden(false);
+		setList((prev) => ({ ...prev, shuffleSeed: freshSeed(), page: 1 }));
 	};
 
 	const emptyText =
@@ -157,7 +170,13 @@ export function ListView({
 				}
 				ref={headerRef}
 			>
-				<Toolbar view={view} onAdd={openAdd} sortMode={list.sortMode} onToggleSort={toggleSort} />
+				<Toolbar
+					view={view}
+					onAdd={openAdd}
+					sortMode={list.sortMode}
+					onToggleSort={toggleSort}
+					onReshuffle={reshuffle}
+				/>
 				{view === "movies" && (
 					<ActorSelect
 						mode="single"

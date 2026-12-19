@@ -209,8 +209,10 @@ body.is-phone.auto-full-screen .movie-data-root {
 	white-space: nowrap;
 }
 
-/* Sort toggle (movies view only) - a two-state newest/random switch. */
-.movie-data-sort-btn {
+/* Sort toggle (movies view only) - a two-state newest/random switch - plus
+   the reshuffle control shown alongside it in random mode. */
+.movie-data-sort-btn,
+.movie-data-reshuffle-btn {
 	white-space: nowrap;
 }
 
